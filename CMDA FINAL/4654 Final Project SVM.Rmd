@@ -1,0 +1,266 @@
+---
+title: "4654 Final Project"
+author: "Morisu Ota, Chanel Hsu, Mohamed Naji"
+date: '2022-05-03'
+output: html_document
+---
+
+```{r setup, include=FALSE}
+knitr::opts_chunk$set(echo = TRUE)
+```
+
+## Introduction
+
+For our project we are tasked with trying and then ultimately determining a method that would be the model for classifying our categorical data. We have decided to work with music classification data set in which we are given various explanatory variables such as mode, track name, popularity, valence, tempo, etc. in order to determine its genre. Our target variables would include 'Class’ such as Rock, Indie, Alt, Pop, Metal, HipHop, Alt_Music, Blues, Acoustic/Folk, Instrumental, Country, and Bollywood. 
+
+We will be attempting three different models for our data set. The three models that we have selected are Support Vector Machine, K-Nearest Neighbor and Random Forest. We will then select the best model moving forward considering our data and the model outputs. 
+
+## Class Visualization
+
+```{r}
+library(dplyr)
+data	<- read.csv("music.csv")
+genre_occ <- data %>% count(Class, sort = TRUE)
+genre_occ
+
+genres = c("Rock_10","Indie_6","Pop_9","Metal_8","HipHop_5","Alt_1","Blues_2","Folk_0","Intrum_7","Bolly_3","Country_4")
+barplot(genre_occ$n, names.arg = genres, las = 3, xlab = "Genre", ylab= "Frequency", col = "blue")
+
+
+```
+
+
+## Support Vector Machine
+
+One of the methods that we have considered to try and sort our data is the Support Vector Machine (SVM). There are some obvious pros and cons for using this method. The advantages include that fact that SVM is an effective tool in high-dimensional spaces, which is commonly seen when using document classification and sentiment analysis where the dimensional space can be rather extremely large.The method is also fairly memory efficiency Since only a subset of the training points are used in the actual decision process when making decisions.However, the disadvantages of using the SVM includes kernel parameters selection as it is sensitive to the kernel parameters. By selecting the wrong kernel parameters could lead to less effective support vectors on which to support the optimal linear hyper planes leading to poor classification. Considering all of these factors, we have decided to consider SVM is one of the methods that we should consider for our classification.
+
+
+### Data
+
+```{r}
+
+# Input the library
+library(e1071)
+library(imputeTS)
+library(caret)
+# Read in the training data set
+data	<- read.csv("music.csv")
+
+#encode
+data$Class <- factor(data$Class, levels = c(0,1,2,3,4,5,6,7,8,9,10))
+
+#split data set
+split<- sample(c(rep(0, 0.7 * nrow(data)), rep(1, 0.3 * nrow(data))))
+train <- data[split == 0, ]      
+test <- data[split== 1, ]   
+
+# Remove the artist name and track name 
+drop1 <- c("Artist.Name","Track.Name")
+train = train[,!(names(train) %in% drop1)]
+test = test[,!(names(test) %in% drop1)]
+test_labels = test$Class
+
+#impute missing values
+train <- na_mean(train)
+test <- na_mean(test)
+
+
+```
+
+### Linear Kernel
+
+```{r}
+#fit model with linear kernel
+svm_linear=svm(Class~., data=train, kernel="linear")
+pred=predict(svm_linear,test)
+confusionMatrix(pred,test_labels)
+
+```
+### Polynomial Kernel
+
+```{r}
+#fit model with polynomial kernal
+svm_poly=svm(Class~., data=train, kernel="poly")
+pred=predict(svm_poly,test)
+confusionMatrix(pred,test_labels)
+
+
+```
+### Radial Kernel
+
+```{r}
+#fit model with radial kernel
+svm_rad=svm(Class~., data=train, kernel="radial")
+pred=predict(svm_rad,test)
+confusionMatrix(pred,test_labels)
+```
+### Sigmoid Kernel
+
+```{r}
+#fit model with sigmnoid kernel
+svm_sig=svm(Class~., data=train, kernel="sigmoid")
+pred=predict(svm_sig,test)
+confusionMatrix(pred,test_labels)
+```
+### Analysis 
+
+After fitting a Support Vector Machine model with all four kernels, the radial kernel had the best accuracy with around 52.4%, then the polynomial kernel with a 49.8% accuracy, then the linear kernel with a 49.2% accuracy and lastly the sigmoid kernel with a 35.7% accuracy. This makes sense as the boundaries between genres are probably more complex than a linear or polynomial function.
+
+## K-Nearest Neighbor
+
+K-nearest neighbor is a supervised machine learning technique which uses eucledian distance to classify similar points together. In this algorithm, a point is classified similar to the K points of the closest distance. This is a lazy and non-parametric algorithm that is very simple, easy to interpret and requires almost no training time. The K parameter refers to the number of neighbors considered before making a classification. Some advantages of this algorithm include it's very low computational cost during training, versatility, and high accuracy when groups are different. Some disadvantages include a slow prediction stage with high volumes of data, its sensitivity to irrelevant features and that K-NN requires a large amount of memory since all training data is stored.
+
+### Data
+
+```{r}
+library(class)
+library(imputeTS)
+library(caret)
+#read data
+data <- read.csv("music.csv")
+#split data
+split<- sample(c(rep(0, 0.7 * nrow(data)), rep(1, 0.3 * nrow(data))))
+train <- data[split == 0, ]      
+test <- data[split== 1, ]   
+
+train_labels <- train$Class
+test_labels <- test$Class
+
+#drop non-numeric columns
+drops <- c("Class","Artist.Name","Track.Name")
+train <- train[ , !(names(train) %in% drops)]
+test <- test[ , !(names(test) %in% drops)]
+
+#impute missing values
+train <- na_mean(train)
+test <- na_mean(test)
+
+
+
+
+```
+
+### Finding Best K
+
+```{r}
+# loop to find accuracies of different k
+i=1
+k.optm=1
+for (i in 1:100){
+  knn.mod <- knn(train=train, test=test, cl=train_labels, k=i)
+  k.optm[i] <- 100 * sum(test_labels == knn.mod)/NROW(test_labels)
+  k=i
+  cat(k,'=',k.optm[i],' ')
+}
+```
+
+```{r}
+plot(k.optm, type="b", xlab="K",ylab="Accuracy")
+```
+
+### Fit Model
+
+```{r}
+knn <- knn(train=train, test=test, cl=train_labels, k=70)
+confusionMatrix(table(knn ,test_labels))
+```
+
+### Analysis
+
+K-NN models were fit for K = 1 to K = 100 and accuracies of each was compiled into a table. For this data set, K = 70 had the optimal accuracy so it was chosen for the final model. The accuracy was only around 30%, which is low but it was expected for this model not to do great considering the similarities among the different music genres. However, this model was clearly much quicker than SVM or Random Forest to train. 
+
+## Random Forest
+
+The random forest algorithm is a supervised classification and regression algorithm. It allows us to build decision trees on bootstrapped samples for each split where m = sqrt(p) for classification. The random forest algorithm is also more flexible with better accuracy. The random forest algorithm incorporates the idea of bagging which should help with reducing the variation in the predictions by combining the result of the different decision trees. Using mtry = 10, 10 predictors for each split of the tree, took a long time, so we decided to experiment with smaller predictors per split of the tree. Advantages of Random Forest include it's ability to tackle either classification or regression problems, automatically handle missing values and is very stable. Disadvantages include its increased complexity compared to a decision tree and much longer training period.
+
+### Data
+
+```{r}
+library(randomForest)
+library(class)
+library(imputeTS)
+library(caret)
+#read data
+data <- read.csv("music.csv")
+#encode class
+data$Class <- factor(data$Class, levels = c(0,1,2,3,4,5,6,7,8,9,10))
+#impute missing values
+data <- na_mean(data)
+#split data
+split<- sample(c(rep(0, 0.7 * nrow(data)), rep(1, 0.3 * nrow(data))))
+train <- data[split == 0, ]      
+test <- data[split== 1, ]   
+
+train_labels <- train$Class
+test_labels <- test$Class
+
+#drop non numeric columns
+drops <- c("Artist.Name","Track.Name")
+train <- train[ , !(names(train) %in% drops)]
+test <- test[ , !(names(test) %in% drops)]
+
+
+
+
+```
+### mtry = 14
+
+```{r}
+#fit model with mtry=14
+rf=randomForest(Class~.,data=train, mtry=14,importance=TRUE)
+rf
+
+```
+
+```{r}
+#calculate accuracy
+yhat = predict(rf,newdata=test)
+confusionMatrix(yhat, test$Class)
+```
+### mtry = 9
+
+```{r}
+#fit model with mtry = 9
+rf=randomForest(Class~.,data=train, mtry=9,importance=TRUE)
+rf
+```
+
+```{r}
+yhat = predict(rf,newdata=test)
+confusionMatrix(yhat, test$Class)
+```
+### mtry = 4
+
+```{r}
+#fit model with mtry = 4
+rf=randomForest(Class~.,data=train, mtry=4,importance=TRUE)
+rf
+```
+
+```{r}
+yhat = predict(rf,newdata=test)
+confusionMatrix(yhat, test$Class)
+```
+
+### Random Search
+
+Attempted random search, however it took way too long.
+
+```{r}
+
+#control <- trainControl(method="repeatedcv", number=10, repeats=3, search="random")
+#mtry <- sqrt(ncol(train))
+#rf_random <- train(Class~., data=data, method="rf", metric="Accuracy", tuneLength=15, trControl=control)
+#print(rf_random)
+#plot(rf_random)
+
+```
+
+### Analysis
+
+A random forest model was fit with mtry = 4, 9, and 14. The accuracy for the model with mtry set to 4 was around 51%, the accuracy of the model with mtry set to 9 was around 51.26 % and the accuracy of the model with mtry set to 14 was 50.96%. These accuracies will change on different runs due to randomization. These models took visibily longer to train compared to K-NN and SVM. This model was expected to have the best accuracy but fell slightly short to the SVM with a radial kernel however still performed relativley well compared to K-NN.
+
+## Conclusion
+
+For this project, four SVM models, one hundred K-NN models, and three Random Forest models were fit. The SVM model with a radial kernel had the best accuracy at around 52.4%, then the polynomial kernel with a 49.8% accuracy, then the linear kernel with a 49.2% accuracy and lastly the sigmoid kernel with a 35.7% accuracy. The Random Forest model with mtry = 4 had a 51% accuracy, the model with mtry = 9 had a 51.26% accuracy and the model with mtry = 14 had a 50.96% accuracy. Lastly, the K-NN model with k = 70 had only a 30% accuracy. The SVM model with a radial kernel performed the best overall with Random Forest at a close second and K-NN coming in last. Since some genres are so similar, K-NN was classifying points incorrectly based on similar neighbors although these points may have not been the same class. Although our highest accuracy was around 50% the SVM and Random Forest models performed relatively well based on the large number of classes. This classification accuracy is much better than a one in eleven random guess. 
+
